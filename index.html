@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f0f8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>mello memo</title>
+<style>
+:root{
+  --bg:#f7f3f8;--card:#fffdfd;--ink:#514b59;--muted:#918997;
+  --line:#ebe3f0;--lav:#c9b9dc;--lav2:#eee7f5;--accent:#8e78a6;
+  --shadow:0 8px 28px #796a841c;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100dvh;
+  background:linear-gradient(160deg,#f6f0f8,#faf6f0 65%,#f4eff7);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+}
+main{max-width:720px;margin:0 auto;padding:18px 14px 96px}
+.panel{display:none}.panel.active{display:block}
+.card{
+  background:var(--card);border:1px solid #fff;border-radius:22px;
+  padding:16px;box-shadow:var(--shadow);margin-bottom:12px;
+}
+.date-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.arrow-btn{
+  width:42px;height:42px;border-radius:14px;border:1px solid var(--line);
+  background:#fff;color:var(--accent);font-size:18px;font-weight:700;cursor:pointer;
+}
+.date-btn{
+  flex:1;border:1px solid var(--line);background:#faf7fc;color:var(--ink);
+  border-radius:14px;padding:10px 14px;font-size:17px;font-weight:700;cursor:pointer;
+}
+.date-btn small{display:block;font-size:11px;color:var(--muted);font-weight:500;margin-top:2px}
+select,input,textarea{
+  font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;
+}
+.tpl-select{width:100%;padding:12px 14px;margin-top:10px;font-size:15px;font-weight:600}
+.toolbar{
+  display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px;margin-bottom:12px;
+  border-bottom:1px solid var(--line);
+}
+.tool-btn{
+  border:1px solid var(--line);background:#fff;color:var(--ink);
+  border-radius:10px;padding:7px 11px;font-size:13px;cursor:pointer;
+}
+.tool-btn.active{background:var(--lav2);border-color:var(--lav);color:#65527a;font-weight:700}
+.editor{
+  min-height:46dvh;outline:none;line-height:1.75;font-size:15px;padding:4px 2px;
+  white-space:pre-wrap;word-break:break-word;
+}
+.editor.size-sm{font-size:13px}
+.editor.size-md{font-size:15px}
+.editor.size-lg{font-size:19px;font-weight:600}
+.editor:empty::before{content:attr(data-placeholder);color:var(--muted)}
+.check-row{display:flex;align-items:flex-start;gap:8px;margin:3px 0}
+.check-row input[type="checkbox"]{
+  width:18px;height:18px;margin:4px 0 0;accent-color:var(--accent);flex:none;cursor:pointer;
+}
+.check-row span{flex:1;outline:none}
+.check-row.done span{text-decoration:line-through;color:var(--muted)}
+.save-note{font-size:11px;color:var(--muted);text-align:right;margin-top:8px}
+
+/* テンプレート編集 */
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.soft{background:var(--lav2);color:#65527a}
+.btn.danger{background:#fbeced;color:#b56d78}
+.tpl-textarea{width:100%;min-height:300px;padding:12px;line-height:1.65;resize:vertical}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+
+/* 下部ナビゲーション */
+.tabs{
+  position:fixed;left:0;right:0;bottom:0;
+  background:#ffffffea;backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);
+  display:flex;justify-content:center;gap:10px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+}
+.tab{
+  flex:1;max-width:220px;border:0;background:transparent;color:var(--muted);
+  padding:10px;border-radius:12px;font:inherit;font-size:14px;font-weight:650;cursor:pointer;
+}
+.tab.active{background:var(--lav2);color:#65527a}
+
+/* ホイールピッカー */
+.modal{
+  position:fixed;inset:0;background:#2f273a66;display:none;
+  align-items:flex-end;justify-content:center;z-index:30;padding:12px;
+}
+.modal.open{display:flex}
+.sheet{
+  width:min(100%,460px);background:var(--card);border-radius:24px;padding:16px;
+  box-shadow:var(--shadow);
+}
+.wheel-wrap{
+  display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;
+  position:relative;margin:12px 0;
+}
+.wheel-wrap::after{
+  content:"";position:pointer-events:none;pointer-events:none;
+  left:0;right:0;top:50%;height:40px;transform:translateY(-50%);
+  border-top:1.5px solid var(--lav);border-bottom:1.5px solid var(--lav);
+  background:#c9b9dc18;border-radius:10px;
+}
+.wheel{
+  height:190px;overflow-y:auto;scroll-snap-type:y mandatory;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;padding:75px 0;
+}
+.wheel::-webkit-scrollbar{display:none}
+.wheel-item{
+  height:40px;display:flex;align-items:center;justify-content:center;
+  scroll-snap-align:center;font-size:16px;color:var(--muted);cursor:pointer;
+}
+.wheel-item.selected{color:var(--ink);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+  <section class="panel active" id="memoPanel">
+    <div class="card">
+      <div class="date-nav">
+        <button class="arrow-btn" id="prevDay" aria-label="前日">←</button>
+        <button class="date-btn" id="datePickerBtn">
+          <span id="dateLabel"></span>
+          <small>タップしてホイールで選択</small>
+        </button>
+        <button class="arrow-btn" id="nextDay" aria-label="翌日">→</button>
+      </div>
+      <select class="tpl-select" id="templateSelect" aria-label="テンプレート選択"></select>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <button class="tool-btn" data-cmd="bold"><b>B</b></button>
+        <button class="tool-btn" data-cmd="italic"><i>I</i></button>
+        <button class="tool-btn" data-cmd="underline"><u>U</u></button>
+        <button class="tool-btn" id="insertCheckBtn">☑ チェック</button>
+        <select id="fontSizeSelect" aria-label="文字サイズ" style="padding:6px 9px;font-size:12px">
+          <option value="sm">小</option>
+          <option value="md" selected>標準</option>
+          <option value="lg">大</option>
+        </select>
+      </div>
+      <div class="editor size-md" id="editor" contenteditable="true" data-placeholder="ここに今日の予定やメモを自由に書けます"></div>
+      <div class="save-note" id="saveStatus">自動保存済み</div>
+    </div>
+  </section>
+
+  <section class="panel" id="templatePanel">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0;font-size:17px">テンプレート作成・編集</h2>
+        <button class="btn soft" id="newTplBtn">＋ 新規</button>
+      </div>
+      <label for="editTplSelect">編集するテンプレート</label>
+      <select id="editTplSelect" style="width:100%;padding:11px"></select>
+      <label for="tplNameInput">テンプレート名</label>
+      <input id="tplNameInput" style="width:100%;padding:11px" placeholder="例：テスト期間">
+      <label for="tplBodyInput">内容（プルダウン選択時にメモへ反映）</label>
+      <textarea class="tpl-textarea" id="tplBodyInput"></textarea>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" id="saveTplBtn" style="flex:1">保存</button>
+        <button class="btn danger" id="deleteTplBtn">削除</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="memo">メモ</button>
+  <button class="tab" data-tab="template">テンプレート編集</button>
+</nav>
+
+<div class="modal" id="pickerModal">
+  <div class="sheet">
+    <div class="row" style="justify-content:space-between">
+      <strong>日付を選択</strong>
+      <button class="btn soft" id="pickerTodayBtn" style="padding:6px 11px;font-size:12px">今日</button>
+    </div>
+    <div class="wheel-wrap">
+      <div class="wheel" id="yearWheel"></div>
+      <div class="wheel" id="monthWheel"></div>
+      <div class="wheel" id="dayWheel"></div>
+    </div>
+    <div class="row">
+      <button class="btn soft" id="cancelPickerBtn" style="flex:1">キャンセル</button>
+      <button class="btn primary" id="confirmPickerBtn" style="flex:1">決定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_TEMPLATES = [
+  {
+    id: 'school',
+    name: '学校の日',
+    body: `6:30　起床
+7:10　家を出る
+　20分
+7:31　地下鉄乗車　9番のりば　啓成高校前行き
+　10分
+7:41　地下鉄下車
+　12分
+7:57　バス乗車
+　12分
+8:09　バス下車
+8:15　学校着
+　35分
+8:50　授業　スキマ時間は英単語
+12:45　お昼ご飯
+　30分
+13:20　授業
+15:15　終了
+15:35　バス乗車
+　15分
+15:50　バス下車
+16:00　地下鉄乗車
+　10分
+16:09　下車
+　15分
+16:30　帰宅
+　150分
+19:00　夜ご飯
+　30分
+19:30　風呂
+　60分
+20:30　ドライヤー
+　30分
+21:00　終了
+　90分
+22:30　就寝`
+  },
+  {
+    id: 'seminar-weekday',
+    name: '講習の平日',
+    body: `6:30　起床
+7:10　家を出る
+　20分
+7:31　地下鉄乗車　9番のりば　啓成高校前行き
+　10分
+7:41　地下鉄下車
+　12分
+7:57　バス乗車
+　12分
+8:09　バス下車
+8:15　学校着→教室へ
+　10分
+8:30　1限
+9:55　2限
+11:20　3限
+13:00　4限
+14:25　5限
+15:35　終了
+　10分
+16:05　バス乗車
+　15分
+16:20　下車
+16:27地下鉄
+　10分
+16:37　下車
+16:55　帰宅
+　120分
+19:00　夜ご飯
+　30分
+19:30　風呂
+　60分
+20:30　ドライヤー
+　30分
+21:00　終了
+　90分
+22:30　就寝`
+  },
+  {
+    id: 'seminar-weekend-1',
+    name: '講習1限の土日',
+    body: `6:30　起床
+7:10　家に家を出る
+　20分歩く
+7:30　地下鉄乗車
+　10分
+7:40　地下鉄下車
+　10分
+7:55　バス乗車　10番のりば　江別駅前行き
+　5分
+8:02　バス下車
+　10分
+8:15　到着→教室へ
+　10分
+8:30　1限
+9:55　2限
+11:20　3限
+13:00　4限
+14:25　5限
+15:35　終了
+　10分
+16:05　バス乗車
+　15分
+16:20　下車
+16:27地下鉄
+　10分
+16:37　下車
+16:55　帰宅
+　120分
+19:00　夜ご飯
+　30分
+19:30　風呂
+　60分
+20:30　ドライヤー
+　30分
+21:00　終了
+　90分
+22:30　就寝`
+  },
+  {
+    id: 'weekend-no-1',
+    name: '1限がない土日',
+    body: `6:30　起床
+7:10　家に家を出る
+　20分歩く
+7:30　地下鉄乗車
+　10分
+7:40　地下鉄下車
+　40分
+8:24　バス乗車　10番のりば　開拓の村行き
+　10分
+8:35　バス下車
+8:45　到着
+　60分
+9:55　2限
+11:20　3限
+13:00　4限
+14:25　5限
+15:35　終了
+　10分
+16:05　バス乗車
+　15分
+16:20　下車
+16:27　地下鉄乗車
+　10分
+16:37　下車
+16:55　帰宅
+　120分
+19:00　夜ご飯
+　30分
+19:30　風呂
+　60分
+20:30　ドライヤー
+　30分
+21:00　終了
+　90分
+22:30　就寝`
+  },
+  {
+    id: 'stay-home',
+    name: '外に出ない日',
+    body: `6:30　起床
+
+22:30　就寝`
+  }
+];
+
+const WEEKDAYS = ['日','月','火','水','木','金','土'];
+const STORAGE_KEYS = {
+  templates: 'mello_memo_templates_v1',
+  entries: 'mello_memo_entries_v1'
+};
+
+function loadJson(key, fallback){
+  try{ return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch{ return fallback; }
+}
+function saveJson(key, val){
+  localStorage.setItem(key, JSON.stringify(val));
+}
+function toIso(d){
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function fromIso(s){
+  const [y,m,d] = s.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+function textToHtml(text){
+  const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  return text.split('\n').map(line => `<div>${line ? esc(line) : '<br>'}</div>`).join('');
+}
+
+let templates = loadJson(STORAGE_KEYS.templates, DEFAULT_TEMPLATES);
+let entries = loadJson(STORAGE_KEYS.entries, {});
+let currentDate = toIso(new Date());
+let editingTplId = templates[0]?.id || null;
+
+const editor = document.getElementById('editor');
+const templateSelect = document.getElementById('templateSelect');
+const fontSizeSelect = document.getElementById('fontSizeSelect');
+const saveStatus = document.getElementById('saveStatus');
+
+function persistAll(){
+  saveJson(STORAGE_KEYS.templates, templates);
+  saveJson(STORAGE_KEYS.entries, entries);
+}
+
+function renderDateHeader(){
+  const d = fromIso(currentDate);
+  document.getElementById('dateLabel').textContent =
+    `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`;
+}
+
+function renderTemplateDropdowns(){
+  templateSelect.innerHTML =
+    `<option value="">テンプレートを選択（反映して編集）</option>` +
+    templates.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+
+  const editSel = document.getElementById('editTplSelect');
+  editSel.innerHTML = templates.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  if (editingTplId) editSel.value = editingTplId;
+}
+
+function loadDay(){
+  renderDateHeader();
+  const entry = entries[currentDate] || { templateId: '', html: '', size: 'md' };
+  templateSelect.value = entry.templateId || '';
+  editor.innerHTML = entry.html || '';
+  editor.className = `editor size-${entry.size || 'md'}`;
+  fontSizeSelect.value = entry.size || 'md';
+  bindCheckboxes();
+}
+
+function saveDay(templateIdOverride){
+  const entry = entries[currentDate] || {};
+  entries[currentDate] = {
+    templateId: templateIdOverride !== undefined ? templateIdOverride : (entry.templateId || ''),
+    html: editor.innerHTML,
+    size: fontSizeSelect.value
+  };
+  persistAll();
+  const now = new Date();
+  saveStatus.textContent = `自動保存済み ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+}
+
+function bindCheckboxes(){
+  editor.querySelectorAll('.check-row input[type="checkbox"]').forEach(cb => {
+    cb.onchange = () => {
+      cb.closest('.check-row').classList.toggle('done', cb.checked);
+      saveDay();
+    };
+  });
+}
+
+document.getElementById('prevDay').onclick = () => {
+  const d = fromIso(currentDate); d.setDate(d.getDate() - 1);
+  currentDate = toIso(d); loadDay();
+};
+document.getElementById('nextDay').onclick = () => {
+  const d = fromIso(currentDate); d.setDate(d.getDate() + 1);
+  currentDate = toIso(d); loadDay();
+};
+
+templateSelect.onchange = () => {
+  const tpl = templates.find(t => t.id === templateSelect.value);
+  if (!tpl) return;
+  const hasContent = editor.textContent.trim().length > 0;
+  if (hasContent && !confirm(`「${tpl.name}」の内容をこの日のメモに反映しますか？`)) {
+    templateSelect.value = entries[currentDate]?.templateId || '';
+    return;
+  }
+  editor.innerHTML = textToHtml(tpl.body);
+  bindCheckboxes();
+  saveDay(tpl.id);
+};
+
+document.querySelectorAll('.tool-btn[data-cmd]').forEach(btn => {
+  btn.onclick = () => {
+    document.execCommand(btn.dataset.cmd, false, null);
+    editor.focus();
+    saveDay();
+  };
+});
+
+document.getElementById('insertCheckBtn').onclick = () => {
+  const row = document.createElement('div');
+  row.className = 'check-row';
+  row.innerHTML = `<input type="checkbox"><span contenteditable="true"></span>`;
+  editor.appendChild(row);
+  bindCheckboxes();
+  const span = row.querySelector('span');
+  span.focus();
+  saveDay();
+};
+
+fontSizeSelect.onchange = () => {
+  editor.className = `editor size-${fontSizeSelect.value}`;
+  saveDay();
+};
+
+editor.addEventListener('input', () => saveDay());
+
+// タブ切り替え（2つのみ）
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
+    document.getElementById('memoPanel').classList.toggle('active', tab.dataset.tab === 'memo');
+    document.getElementById('templatePanel').classList.toggle('active', tab.dataset.tab === 'template');
+    if (tab.dataset.tab === 'template') loadTemplateEditor();
+  };
+});
+
+// テンプレート編集
+function loadTemplateEditor(){
+  renderTemplateDropdowns();
+  const tpl = templates.find(t => t.id === editingTplId) || templates[0];
+  if (tpl){
+    editingTplId = tpl.id;
+    document.getElementById('editTplSelect').value = tpl.id;
+    document.getElementById('tplNameInput').value = tpl.name;
+    document.getElementById('tplBodyInput').value = tpl.body;
+  } else {
+    editingTplId = null;
+    document.getElementById('tplNameInput').value = '';
+    document.getElementById('tplBodyInput').value = '';
+  }
+}
+
+document.getElementById('editTplSelect').onchange = e => {
+  editingTplId = e.target.value;
+  loadTemplateEditor();
+};
+document.getElementById('newTplBtn').onclick = () => {
+  editingTplId = null;
+  document.getElementById('tplNameInput').value = '';
+  document.getElementById('tplBodyInput').value = '';
+  document.getElementById('tplNameInput').focus();
+};
+document.getElementById('saveTplBtn').onclick = () => {
+  const name = document.getElementById('tplNameInput').value.trim();
+  const body = document.getElementById('tplBodyInput').value;
+  if (!name) return alert('テンプレート名を入力してください');
+  if (editingTplId){
+    const tpl = templates.find(t => t.id === editingTplId);
+    if (tpl){ tpl.name = name; tpl.body = body; }
+  } else {
+    const id = 'tpl-' + Date.now();
+    templates.push({ id, name, body });
+    editingTplId = id;
+  }
+  persistAll();
+  renderTemplateDropdowns();
+  alert('保存しました');
+};
+document.getElementById('deleteTplBtn').onclick = () => {
+  if (!editingTplId) return;
+  if (!confirm('このテンプレートを削除しますか？')) return;
+  templates = templates.filter(t => t.id !== editingTplId);
+  editingTplId = templates[0]?.id || null;
+  persistAll();
+  loadTemplateEditor();
+};
+
+// ホイールピッカー
+const pickerModal = document.getElementById('pickerModal');
+const yearWheel = document.getElementById('yearWheel');
+const monthWheel = document.getElementById('monthWheel');
+const dayWheel = document.getElementById('dayWheel');
+let picked = { y: 2026, m: 12, d: 21 };
+
+function fillWheel(el, items, selectedVal, suffix){
+  el.innerHTML = items.map(v =>
+    `<div class="wheel-item ${v === selectedVal ? 'selected' : ''}" data-val="${v}">${v}${suffix}</div>`
+  ).join('');
+  const idx = Math.max(0, items.indexOf(selectedVal));
+  el.scrollTop = idx * 40;
+  el.onscroll = () => {
+    const i = Math.min(items.length - 1, Math.max(0, Math.round(el.scrollTop / 40)));
+    el.querySelectorAll('.wheel-item').forEach((n, k) => n.classList.toggle('selected', k === i));
+    if (el === yearWheel) picked.y = items[i];
+    if (el === monthWheel){ picked.m = items[i]; rebuildDays(); }
+    if (el === dayWheel) picked.d = items[i];
+  };
+}
+function rebuildDays(){
+  const maxDay = new Date(picked.y, picked.m, 0).getDate();
+  const days = Array.from({ length: maxDay }, (_, i) => i + 1);
+  if (picked.d > maxDay) picked.d = maxDay;
+  fillWheel(dayWheel, days, picked.d, '日');
+}
+document.getElementById('datePickerBtn').onclick = () => {
+  const d = fromIso(currentDate);
+  picked = { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+  const years = Array.from({ length: 11 }, (_, i) => picked.y - 5 + i);
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  fillWheel(yearWheel, years, picked.y, '年');
+  fillWheel(monthWheel, months, picked.m, '月');
+  rebuildDays();
+  pickerModal.classList.add('open');
+};
+document.getElementById('pickerTodayBtn').onclick = () => {
+  const d = new Date();
+  picked = { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+  currentDate = toIso(d);
+  pickerModal.classList.remove('open');
+  loadDay();
+};
+document.getElementById('cancelPickerBtn').onclick = () => pickerModal.classList.remove('open');
+document.getElementById('confirmPickerBtn').onclick = () => {
+  currentDate = toIso(new Date(picked.y, picked.m - 1, picked.d));
+  pickerModal.classList.remove('open');
+  loadDay();
+};
+
+renderTemplateDropdowns();
+loadDay();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
